@@ -1,15 +1,16 @@
-
+ 
 name: Build LarpTok IPA
 
-'on':
-  workflow_dispatch:
+on:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: macos-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Check Swift
         run: swift --version
+
