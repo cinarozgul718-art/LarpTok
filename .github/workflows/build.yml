@@ -1,7 +1,7 @@
 
 name: Build LarpTok IPA
 
-on:
+'on':
   workflow_dispatch:
 
 jobs:
@@ -11,7 +11,5 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build iOS app
-        run: |
-          mkdir -p LarpTok/Payload
-          xcrun --sdk iphoneos swiftc --version
+      - name: Check Swift
+        run: swift --version
