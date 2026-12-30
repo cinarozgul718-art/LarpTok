@@ -1,7 +1,8 @@
- 
+
 name: Build LarpTok IPA
 
-on:
+'on':
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -9,8 +10,103 @@ on:
 jobs:
   build:
     runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check Swift
-        run: swift --version
 
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Prepare iOS app
+        run: |
+          mkdir -p Sources Resources
+
+          cp larptok_sticker.html Resources/larptok_sticker.html
+
+          cat > project.yml <<'EOF'
+          name: LarpTok
+          options:
+            deploymentTarget:
+              iOS: "15.0"
+          targets:
+            LarpTok:
+              type: application
+              platform: iOS
+              sources:
+                - path: Sources
+                - path: Resources
+                  buildPhase: resources
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.larptok.app
+                  GENERATE_INFOPLIST_FILE: YES
+                  SWIFT_VERSION: "5.0"
+                  TARGETED_DEVICE_FAMILY: "1,2"
+          EOF
+
+          cat > Sources/LarpTokApp.swift <<'EOF'
+          import SwiftUI
+          import WebKit
+
+          @main
+          struct LarpTokApp: App {
+              var body: some Scene {
+                  WindowGroup {
+                      ContentView()
+                  }
+              }
+          }
+
+          struct ContentView: View {
+              var body: some View {
+                  WebView()
+                      .ignoresSafeArea()
+              }
+          }
+
+          struct WebView: UIViewRepresentable {
+              func makeUIView(context: Context) -> WKWebView {
+                  let webView = WKWebView()
+                  if let url = Bundle.main.url(
+                      forResource: "larptok_sticker",
+                      withExtension: "html"
+                  ) {
+                      webView.loadFileURL(
+                          url,
+                          allowingReadAccessTo: url.deletingLastPathComponent()
+                      )
+                  }
+                  return webView
+              }
+
+              func updateUIView(_ uiView: WKWebView, context: Context) {}
+          }
+          EOF
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build iOS app
+        run: |
+          xcodebuild \
+            -project LarpTok.xcodeproj \
+            -scheme LarpTok \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LarpTok.app Payload/
+          ditto -c -k --sequesterRsrc Payload LarpTok.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LarpTok-IPA
+          path: LarpTok.ipa
